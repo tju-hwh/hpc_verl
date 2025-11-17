@@ -1,0 +1,64 @@
+# 查看当前系统cuda和cudnn版本
+nvcc --version
+ls /usr/local | grep cuda
+ls -l /usr/local/cuda
+cat $(find /usr -name "cudnn_version.h" 2>/dev/null) | grep CUDNN_MAJOR -A 2
+apt list --installed | grep cudnn
+find / -name "libcudnn.so*" 2>/dev/null
+ls -l /usr/local/cuda/lib64/libcudnn.so*
+
+# 安装cuda12.4
+wget https://developer.download.nvidia.com/compute/cuda/12.4.1/local_installers/cuda-repo-ubuntu2204-12-4-local_12.4.1-550.54.15-1_amd64.deb
+dpkg -i cuda-repo-ubuntu2204-12-4-local_12.4.1-550.54.15-1_amd64.deb
+cp /var/cuda-repo-ubuntu2204-12-4-local/cuda-*-keyring.gpg /usr/share/keyrings/
+apt-get update
+apt-get -y install cuda-toolkit-12-4
+update-alternatives --set cuda /usr/local/cuda-12.4
+echo 'export PATH=/usr/local/cuda-12.4/bin:$PATH' >> ~/.bashrc
+echo 'export CUDA_HOME=/usr/local/cuda-12.4' >> ~/.bashrc
+source ~/.bashrc # 记得注释之前的path
+
+# 安装cuDNN9.8.0
+wget https://developer.download.nvidia.com/compute/cudnn/9.8.0/local_installers/cudnn-local-repo-ubuntu2204-9.8.0_1.0-1_amd64.deb
+dpkg -i cudnn-local-repo-ubuntu2204-9.8.0_1.0-1_amd64.deb
+cp /var/cudnn-local-repo-ubuntu2204-9.8.0/cudnn-*-keyring.gpg /usr/share/keyrings/
+apt-get update
+apt-get -y install cudnn-cuda-12
+echo 'export LD_LIBRARY_PATH=/usr/local/cuda-12.4/lib64:/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH' >> ~/.bashrc
+source ~/.bashrc # 检查一下~/.bashrc
+
+# 安装vllm
+pip install torch==2.6.0+cu124 --index-url https://download.pytorch.org/whl/cu124
+git clone https://github.com/vllm-project/vllm.git
+cd vllm
+git tag -l
+git switch -c long_tail_v1
+git checkout tags/v0.8.5.post1
+pip install --editable .
+print(vllm.__version__)
+
+# 安装apex
+git clone https://github.com/NVIDIA/apex.git && \
+cd apex && \
+MAX_JOB=32 pip install -v --disable-pip-version-check --no-cache-dir --no-build-isolation --config-settings "--build-option=--cpp_ext" --config-settings "--build-option=--cuda_ext" ./
+
+# 安装verl
+git clone https://github.com/volcengine/verl.git
+cd verl
+pip install --no-deps -e .
+
+# 安装各种依赖
+pip install flash-attn==2.7.4.post1
+pip install flashinfer-python==0.2.2.post1
+
+# 将服务器端口转发到本地代理
+ssh -R 7897:127.0.0.1:7897 -i "C:\Users\YJ\.ssh\tanklab.pem" root@101.126.159.47
+# 全局代理设置（包括git、pip等）
+export http_proxy="http://127.0.0.1:7897"
+export https_proxy="http://127.0.0.1:7897"
+# 对所有 HTTP/HTTPS Git 请求生效
+git config --global http.proxy http://127.0.0.1:7897
+git config --global https.proxy http://127.0.0.1:7897
+# 仅针对 github.com 的 HTTP/HTTPS 请求。
+git config --global http.https://github.com.proxy http://127.0.0.1:7897
+
